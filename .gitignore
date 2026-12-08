@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+.vercel/
+node_modules/
+*.log
+CIX_Full_Project_Documentation.docx
+CIX Campus Innovation Exchange UI Showcase.png
+firebase (1).js

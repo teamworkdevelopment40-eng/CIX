@@ -1,0 +1,196 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function prof() { return get(/databases/$(db)/documents/cix_users/$(request.auth.uid)).data; }
+    function optedInProfile() {
+      return existsAfter(/databases/$(db)/documents/cix_users/$(request.auth.uid))
+        && getAfter(/databases/$(db)/documents/cix_users/$(request.auth.uid)).data.profileVisibility == true;
+    }
+    function isAdmin() { return signedIn() && exists(/databases/$(db)/documents/cix_users/$(request.auth.uid)) && prof().admin == true; }
+    function role() { return prof().role; }
+    function isOrganization() {
+      return signedIn() && exists(/databases/$(db)/documents/cix_users/$(request.auth.uid))
+        && role() == 'Organization';
+    }
+
+    match /cix_users/{u} {
+      allow read: if signedIn() && (request.auth.uid == u || isAdmin());
+      allow create: if signedIn() && request.auth.uid == u && !('admin' in request.resource.data)
+        && request.resource.data.sus == false
+        && request.resource.data.role in ['Student','Lecturer','Organization','Mentor']
+        && (request.resource.data.role == 'Organization'
+          ? request.resource.data.orgName is string && request.resource.data.orgName.size() >= 2
+            && request.resource.data.orgName.size() <= 120
+            && request.resource.data.orgSector is string
+          && request.resource.data.orgSector.size() > 0
+          && request.resource.data.orgSector.size() <= 120
+          : !('orgName' in request.resource.data) && !('orgSector' in request.resource.data));
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == u
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['onb','skills','saved','name','github','portfolio','profileVisibility'])
+        && (!('github' in request.resource.data) || request.resource.data.github is string && request.resource.data.github.size() <= 256)
+        && (!('portfolio' in request.resource.data) || request.resource.data.portfolio is list && request.resource.data.portfolio.size() <= 25)
+        && (!('profileVisibility' in request.resource.data) || request.resource.data.profileVisibility is bool));
+    }
+    match /cix_talent/{u} {
+      allow read: if signedIn() && (request.auth.uid == u || isAdmin() || isOrganization()
+        || role() == 'Student');
+      allow create, update: if signedIn() && request.auth.uid == u && role() == 'Student'
+        && optedInProfile()
+        && request.resource.data.keys().hasOnly(['uid','n','skills','portfolio','github','updatedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.n is string && request.resource.data.n.size() <= 120
+        && request.resource.data.skills is list && request.resource.data.skills.size() <= 40
+        && request.resource.data.portfolio is list && request.resource.data.portfolio.size() <= 25
+        && request.resource.data.github is string && request.resource.data.github.size() <= 256;
+      allow delete: if signedIn() && request.auth.uid == u && role() == 'Student';
+    }
+    match /cix_challenges/{id} {
+      allow read: if signedIn() && (resource.data.status == 'published' || resource.data.ow == request.auth.uid || isAdmin());
+      allow create: if isAdmin() || (signedIn() && request.resource.data.ow == request.auth.uid
+        && ((role() == 'Organization' && request.resource.data.status == 'published')
+          || (role() == 'University admin' && request.resource.data.status == 'review')));
+      allow update: if isAdmin();
+    }
+    match /cix_apps/{id} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || resource.data.cow == request.auth.uid || isAdmin());
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && role() == 'Student' && request.resource.data.st == 'Submitted'
+        && request.resource.data.id == id
+        && request.resource.data.keys().hasOnly(['id','ch','t','uid','n','cow','applicantType','solutionTitle','team','members','skills','s','outcome','metric','baseline','target','unit','timeline','prototypeUrl','st','progress','progressNote','progressUpdatedAt','at'])
+        && request.resource.data.ch is string
+        && exists(/databases/$(db)/documents/cix_challenges/$(request.resource.data.ch))
+        && get(/databases/$(db)/documents/cix_challenges/$(request.resource.data.ch)).data.status == 'published'
+        && request.resource.data.t == get(/databases/$(db)/documents/cix_challenges/$(request.resource.data.ch)).data.t
+        && request.resource.data.cow == (('ow' in get(/databases/$(db)/documents/cix_challenges/$(request.resource.data.ch)).data)
+          ? get(/databases/$(db)/documents/cix_challenges/$(request.resource.data.ch)).data.ow : null)
+        && request.resource.data.applicantType in ['Individual','Team']
+        && request.resource.data.solutionTitle is string && request.resource.data.solutionTitle.size() >= 3
+        && request.resource.data.solutionTitle.size() <= 120
+        && request.resource.data.n is string && request.resource.data.n.size() <= 120
+        && request.resource.data.skills is string && request.resource.data.skills.size() <= 400
+        && request.resource.data.s is string && request.resource.data.s.size() >= 50
+        && request.resource.data.s.size() <= 2000
+        && request.resource.data.outcome is string && request.resource.data.outcome.size() >= 20
+        && request.resource.data.outcome.size() <= 1000
+        && request.resource.data.metric is string && request.resource.data.metric.size() >= 3
+        && request.resource.data.metric.size() <= 120
+        && request.resource.data.baseline is string && request.resource.data.baseline.size() >= 3
+        && request.resource.data.baseline.size() <= 160
+        && request.resource.data.target is string && request.resource.data.target.size() >= 3
+        && request.resource.data.target.size() <= 160
+        && request.resource.data.unit is string && request.resource.data.unit.size() <= 40
+        && request.resource.data.timeline in ['2-4 weeks','1-3 months','3-6 months','More than 6 months','Flexible']
+        && request.resource.data.team is string && request.resource.data.team.size() <= 120
+        && request.resource.data.members is string && request.resource.data.members.size() <= 500
+        && ((request.resource.data.applicantType == 'Individual'
+              && request.resource.data.team == '' && request.resource.data.members == '')
+          || (request.resource.data.applicantType == 'Team'
+              && request.resource.data.team.size() >= 2 && request.resource.data.members.size() >= 3))
+        && request.resource.data.prototypeUrl is string && request.resource.data.prototypeUrl.size() <= 500
+        && (request.resource.data.prototypeUrl == '' || request.resource.data.prototypeUrl.matches('https://.*'))
+        && request.resource.data.progress == 0 && request.resource.data.progressNote == ''
+        && (request.resource.data.progressUpdatedAt is int || request.resource.data.progressUpdatedAt is float)
+        && (request.resource.data.at is int || request.resource.data.at is float);
+      allow update: if signedIn() && (resource.data.cow == request.auth.uid || isAdmin())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st','progress','progressNote','progressUpdatedAt'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['st'])
+          || request.resource.data.st in ['Submitted','Under review','Shortlisted','Accepted','Declined']
+            && (request.resource.data.st == resource.data.st
+              || resource.data.st == 'Submitted' && request.resource.data.st in ['Under review','Shortlisted','Declined']
+              || resource.data.st == 'Under review' && request.resource.data.st in ['Shortlisted','Declined']
+              || resource.data.st == 'Shortlisted' && request.resource.data.st in ['Accepted','Declined']))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['progress','progressNote','progressUpdatedAt'])
+          || resource.data.st == 'Accepted')
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['progress'])
+          || (request.resource.data.progress is int || request.resource.data.progress is float)
+            && request.resource.data.progress >= 0 && request.resource.data.progress <= 100)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['progressNote'])
+          || request.resource.data.progressNote is string && request.resource.data.progressNote.size() <= 1000)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['progressUpdatedAt'])
+          || request.resource.data.progressUpdatedAt is int || request.resource.data.progressUpdatedAt is float);
+    }
+    match /cix_impact_updates/{id} {
+      function projectApp() {
+        return exists(/databases/$(db)/documents/cix_apps/$(request.resource.data.applicationId))
+          && get(/databases/$(db)/documents/cix_apps/$(request.resource.data.applicationId)).data.ch == request.resource.data.challengeId
+          && get(/databases/$(db)/documents/cix_apps/$(request.resource.data.applicationId)).data.uid == request.resource.data.studentUid
+          && get(/databases/$(db)/documents/cix_apps/$(request.resource.data.applicationId)).data.cow == request.resource.data.ownerUid
+          && get(/databases/$(db)/documents/cix_apps/$(request.resource.data.applicationId)).data.st == 'Accepted';
+      }
+      allow read: if signedIn() && (isAdmin() || resource.data.studentUid == request.auth.uid
+        || resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.id == id
+        && request.resource.data.keys().hasOnly(['id','applicationId','challengeId','studentUid','ownerUid','authorUid','kind','title','note','measurement','value','unit','feedback','evidenceUrl','progress','at'])
+        && request.resource.data.applicationId is string
+        && request.resource.data.challengeId is string
+        && request.resource.data.studentUid is string
+        && request.resource.data.ownerUid is string && request.resource.data.ownerUid.size() > 0
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.kind in ['milestone','metric','feedback']
+        && request.resource.data.title is string && request.resource.data.title.size() >= 3 && request.resource.data.title.size() <= 120
+        && request.resource.data.note is string && request.resource.data.note.size() <= 1000
+        && request.resource.data.measurement is string && request.resource.data.measurement.size() <= 120
+        && request.resource.data.value is string && request.resource.data.value.size() <= 120
+        && request.resource.data.unit is string && request.resource.data.unit.size() <= 40
+        && request.resource.data.feedback is string && request.resource.data.feedback.size() <= 1200
+        && request.resource.data.evidenceUrl is string && request.resource.data.evidenceUrl.size() <= 500
+        && (request.resource.data.evidenceUrl == '' || request.resource.data.evidenceUrl.matches('https://.*'))
+        && (request.resource.data.at is int || request.resource.data.at is float)
+        && (request.resource.data.progress is int || request.resource.data.progress is float)
+        && request.resource.data.progress >= 0 && request.resource.data.progress <= 100
+        && projectApp()
+        && ((request.resource.data.kind == 'milestone'
+              && isOrganization() && request.resource.data.ownerUid == request.auth.uid
+              && request.resource.data.note.size() >= 10
+              && getAfter(/databases/$(db)/documents/cix_apps/$(request.resource.data.applicationId)).data.progress == request.resource.data.progress
+              && getAfter(/databases/$(db)/documents/cix_apps/$(request.resource.data.applicationId)).data.progressNote == request.resource.data.note)
+          || (request.resource.data.kind == 'metric'
+              && role() == 'Student' && request.resource.data.studentUid == request.auth.uid
+              && request.resource.data.note.size() >= 10 && request.resource.data.value.size() > 0
+              && request.resource.data.measurement.size() >= 3)
+          || (request.resource.data.kind == 'feedback'
+              && role() == 'Student' && request.resource.data.studentUid == request.auth.uid
+              && request.resource.data.feedback.size() >= 20));
+      allow update, delete: if false;
+    }
+    match /cix_messages/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.text.size() <= 2000;
+    }
+    // Prototype shortcut: any signed-in user can edit the shared project doc. Replace with per-project membership rules.
+    match /cix_shared/{k} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.resource.data.json.size() < 900000;
+    }
+    match /cix_requests/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && (request.resource.data.type != 'funding_listing'
+          || isOrganization() && request.resource.data.d.name is string
+            && request.resource.data.d.name.size() >= 3 && request.resource.data.d.name.size() <= 120
+            && request.resource.data.d.description is string
+            && request.resource.data.d.description.size() >= 20
+            && request.resource.data.d.description.size() <= 2000)
+        && (request.resource.data.type != 'solution_interest' || isOrganization())
+        && (request.resource.data.type != 'talent_intro' || isOrganization()
+          && request.resource.data.to is string && request.resource.data.to.size() > 0)
+        && (request.resource.data.type != 'team_intro' || role() == 'Student'
+          && request.resource.data.to is string && request.resource.data.to.size() > 0
+          && request.resource.data.to != request.auth.uid
+          && request.resource.data.d.to == request.resource.data.to
+          && exists(/databases/$(db)/documents/cix_talent/$(request.resource.data.to))
+          && get(/databases/$(db)/documents/cix_talent/$(request.resource.data.to)).data.uid == request.resource.data.to
+          && request.resource.data.d.note is string && request.resource.data.d.note.size() >= 10
+          && request.resource.data.d.note.size() <= 500);
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+    }
+    match /cix_audit/{id}    { allow create: if signedIn() && request.resource.data.uid == request.auth.uid; allow read: if isAdmin(); }
+    match /cix_teams/{id}         { allow read: if signedIn() && resource.data.status == 'published'; allow write: if isAdmin(); }
+    match /cix_mentors/{id}       { allow read: if signedIn() && resource.data.status == 'published'; allow write: if isAdmin(); }
+    match /cix_funding/{id}       { allow read: if signedIn() && resource.data.status == 'published'; allow write: if isAdmin(); }
+    match /cix_competitions/{id}  { allow read: if signedIn() && resource.data.status == 'published'; allow write: if isAdmin(); }
+    match /cix_labs/{id}          { allow read: if signedIn() && resource.data.status == 'published'; allow write: if isAdmin(); }
+    match /cix_showcase/{id}      { allow read: if signedIn() && resource.data.status == 'published'; allow write: if isAdmin(); }
+  }
+}
