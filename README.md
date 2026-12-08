@@ -1,25 +1,25 @@
 # CIX setup
 
-CIX uses the Firebase web app `cixv1-c6794`. The web configuration is in `firebase.js`; Firebase API keys identify a web app and are not server credentials. Protect data with Firebase Authentication, Firestore, and Storage rules.
+CIX uses the Firebase web app in project `dd-decor-booking` (shown in Firebase Console as `SCHOOL-MANAGEMENT`). The web configuration is in `firebase.js`; Firebase API keys identify a web app and are not server credentials. CIX stores its records in `cix_`-prefixed collections in this shared project.
 
 ## Firebase Console setup
 
 1. In Authentication, enable **Email/Password** and **Google** sign-in.
 2. Add each hostname used to open the app under Authentication → Settings → Authorized domains. For local development, add both `localhost` and `127.0.0.1` if you use both addresses; they are separate hosts. Add the production hostname too.
-3. Create Firestore and Storage in this dedicated CIX project.
-4. Review `firestore.rules` and the project's existing Storage rules before publishing any rules. Deploying rules replaces the rules for the entire Firebase service.
+3. Confirm Firestore and Storage are already configured in this shared project; do not create duplicate databases.
+4. Review `firestore.rules` and the existing Firestore and Storage rules before publishing. Firebase has one Firestore ruleset per database; deploying this standalone CIX rules file would replace the School Management rules. Merge CIX's collection matches into the existing rules while preserving existing access, then test both apps before deployment.
 5. To grant National admin access, set `admin: true` on the account's `cix_users/{uid}` profile in Firestore, then sign in again.
-6. Organizations can publish campaigns as soon as they create an account. Their dashboard provides proposal review, team selection, and progress tracking for accepted projects. Review and deploy the updated `firestore.rules` before enabling these flows.
+6. Organizations can publish campaigns as soon as they create an account. Their dashboard provides proposal review, team selection, and progress tracking for accepted projects. Merge and test CIX rules with existing School Management rules before enabling these flows.
 
-Run the app over HTTP; Firebase modules do not load reliably from `file://`. For example, from this folder run `python -m http.server 8765` and open `http://localhost:8765/index%20(1).html`. If you instead open `http://127.0.0.1:8765`, authorize `127.0.0.1` separately in Firebase Authentication. Email/password account creation and Google sign-in both require the current hostname to be authorized; Google sign-in also requires the Google provider to be enabled.
+Run the app over HTTP; Firebase modules do not load reliably from `file://`. For example, from this folder run `python -m http.server 8765` and open `http://localhost:8765` or `http://localhost:8765/index%20(1).html`. The root `index.html` forwards to the existing app entry point. If you instead open `http://127.0.0.1:8765`, authorize `127.0.0.1` separately in Firebase Authentication. Email/password account creation and Google sign-in both require the current hostname to be authorized; Google sign-in also requires the Google provider to be enabled.
 
 ## Vercel deployment
 
-Import this folder into Vercel as a static site (Framework Preset: **Other**, no build command, output directory `.`). `vercel.json` rewrites `/` to the current app entry file, `index (1).html`. After the first deployment, copy the stable production hostname (for example, `your-project.vercel.app`) into Firebase Console → Authentication → Settings → Authorized domains. Add a custom domain there too if you use one. Add preview hostnames only if you need authentication to work on those preview URLs. Enter hostnames only, without `https://` or a path. Keep the Firebase `authDomain` in `firebase.js` set to the Firebase-provided `cixv1-c6794.firebaseapp.com`; do not replace it with the Vercel hostname. Deploy Firestore rules separately after reviewing them; Vercel only serves the app files.
+Import this folder into Vercel as a static site (Framework Preset: **Other**, no build command, output directory `.`). The root `index.html` forwards to the app entry file. Add the stable production hostname (`cix-campus-innovation-exchange.vercel.app`) to Firebase Console → Authentication → Settings → Authorized domains; this domain is already authorized. Add a custom domain there too if you use one. Add preview hostnames only if you need authentication to work on those preview URLs. Enter hostnames only, without `https://` or a path. Keep the Firebase `authDomain` in `firebase.js` set to `dd-decor-booking.firebaseapp.com`; do not replace it with the Vercel hostname. Deploy Firestore rules separately only after merging with the existing School Management rules; Vercel only serves the app files.
 
 Once deployed, test email/password registration and Google sign-in on the production URL. If a signup appears to fail but the account might have been created, check Firebase Authentication before trying registration again.
 
-If sign-in succeeds but CIX reports that it cannot load the profile, the Firebase Authentication account may already exist while Firestore blocked creation or reading of `cix_users/{uid}`. Check that Firestore is created and deploy the reviewed `firestore.rules` to the same `cixv1-c6794` project; then sign in with the existing account instead of registering again. Do not deploy the CIX rules to another project's database.
+If sign-in succeeds but CIX reports that it cannot load the profile, the Firebase Authentication account may already exist while Firestore blocked creation or reading of `cix_users/{uid}`. Check that Firestore is configured and that the merged rules allow the CIX `cix_users/{uid}` operations; then sign in with the existing account instead of registering again. Do not replace the School Management rules with the standalone CIX rules.
 
 ## Data collections
 
