@@ -7,7 +7,7 @@ CIX uses the Firebase web app in project `dd-decor-booking` (shown in Firebase C
 1. In Authentication, enable **Email/Password** and **Google** sign-in.
 2. Add each hostname used to open the app under Authentication → Settings → Authorized domains. For local development, add both `localhost` and `127.0.0.1` if you use both addresses; they are separate hosts. Add the production hostname too.
 3. Confirm Firestore and Storage are already configured in this shared project; do not create duplicate databases.
-4. Review `firestore.rules` and the existing Firestore and Storage rules before publishing. Firebase has one Firestore ruleset per database; deploying this standalone CIX rules file would replace the School Management rules. Merge CIX's collection matches into the existing rules while preserving existing access, then test both apps before deployment.
+4. The standalone CIX rules are now the active Firestore ruleset. They deny access to non-CIX collections; the School Management app's Firestore operations will remain blocked until that app has its own secure rules. Do not restore the previous public catch-all rule.
 5. To grant National admin access, set `admin: true` on the account's `cix_users/{uid}` profile in Firestore, then sign in again.
 6. Organizations can publish campaigns as soon as they create an account. Their dashboard provides proposal review, team selection, and progress tracking for accepted projects. Merge and test CIX rules with existing School Management rules before enabling these flows.
 
@@ -15,7 +15,7 @@ Run the app over HTTP; Firebase modules do not load reliably from `file://`. For
 
 ## Vercel deployment
 
-Import this folder into Vercel as a static site (Framework Preset: **Other**, no build command, output directory `.`). The root `index.html` forwards to the app entry file. Add the stable production hostname (`cix-campus-innovation-exchange.vercel.app`) to Firebase Console → Authentication → Settings → Authorized domains; this domain is already authorized. Add a custom domain there too if you use one. Add preview hostnames only if you need authentication to work on those preview URLs. Enter hostnames only, without `https://` or a path. Keep the Firebase `authDomain` in `firebase.js` set to `dd-decor-booking.firebaseapp.com`; do not replace it with the Vercel hostname. Deploy Firestore rules separately only after merging with the existing School Management rules; Vercel only serves the app files.
+Import this folder into Vercel as a static site (Framework Preset: **Other**, no build command, output directory `.`). The root `index.html` forwards to the app entry file. Add the stable production hostname (`cix-campus-innovation-exchange.vercel.app`) to Firebase Console → Authentication → Settings → Authorized domains; this domain is already authorized. Add a custom domain there too if you use one. Add preview hostnames only if you need authentication to work on those preview URLs. Enter hostnames only, without `https://` or a path. Keep the Firebase `authDomain` in `firebase.js` set to `dd-decor-booking.firebaseapp.com`; do not replace it with the Vercel hostname. The CIX Firestore rules are deployed; they replace the prior catch-all rule and deny non-CIX collections. Vercel only serves the app files.
 
 Once deployed, test email/password registration and Google sign-in on the production URL. If a signup appears to fail but the account might have been created, check Firebase Authentication before trying registration again.
 
@@ -48,7 +48,7 @@ Public self-registration is limited to Student, Tutor / Lecturer, Organization, 
 
 Challenge submissions include problem details, desired outcomes, resources, budget, skills, a deadline, and optional HTTPS evidence links or uploaded evidence files. Published challenges are public; do not submit confidential material because restricted challenge access is not implemented.
 
-Published directory records must have `status: "published"`. No example records or sample metrics are created by the app; empty states are shown until real records are published. Deploy the reviewed Firestore rules before enabling student-directory reads or Impact Tracker writes; the rules validate project ownership, accepted application status, allowed fields, and HTTPS evidence URLs.
+Published directory records must have `status: "published"`. No example records or sample metrics are created by the app; empty states are shown until real records are published. The deployed Firestore rules validate project ownership, accepted application status, allowed fields, and HTTPS evidence URLs for student-directory reads and Impact Tracker writes.
 
 Email/password and Google sign-in both require their providers to be enabled in the Firebase Console. The AI assistant is explicitly unavailable until an AI provider is configured; it does not display canned responses as generated content.
 
