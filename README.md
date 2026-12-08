@@ -9,7 +9,7 @@ CIX uses the Firebase web app in project `dd-decor-booking` (shown in Firebase C
 3. Confirm Firestore and Storage are already configured in this shared project; do not create duplicate databases.
 4. The standalone CIX rules are now the active Firestore ruleset. They deny access to non-CIX collections; the School Management app's Firestore operations will remain blocked until that app has its own secure rules. Do not restore the previous public catch-all rule.
 5. To grant National admin access, set `admin: true` on the account's `cix_users/{uid}` profile in Firestore, then sign in again.
-6. Organizations can publish campaigns as soon as they create an account. Their dashboard provides proposal review, team selection, and progress tracking for accepted projects. Merge and test CIX rules with existing School Management rules before enabling these flows.
+6. Organizations can publish campaigns as soon as they create an account. Their dashboard provides proposal review, team selection, and progress tracking for accepted projects. The active Firestore rules grant CIX access only to CIX collections; verify workflows in CIX after signing in. School Management access remains blocked as described above.
 
 Run the app over HTTP; Firebase modules do not load reliably from `file://`. For example, from this folder run `python -m http.server 8765` and open `http://localhost:8765` or `http://localhost:8765/index%20(1).html`. The root `index.html` forwards to the existing app entry point. If you instead open `http://127.0.0.1:8765`, authorize `127.0.0.1` separately in Firebase Authentication. Email/password account creation and Google sign-in both require the current hostname to be authorized; Google sign-in also requires the Google provider to be enabled.
 
@@ -19,7 +19,7 @@ Import this folder into Vercel as a static site (Framework Preset: **Other**, no
 
 Once deployed, test email/password registration and Google sign-in on the production URL. If a signup appears to fail but the account might have been created, check Firebase Authentication before trying registration again.
 
-If sign-in succeeds but CIX reports that it cannot load the profile, the Firebase Authentication account may already exist while Firestore blocked creation or reading of `cix_users/{uid}`. Check that Firestore is configured and that the merged rules allow the CIX `cix_users/{uid}` operations; then sign in with the existing account instead of registering again. Do not replace the School Management rules with the standalone CIX rules.
+If sign-in succeeds but CIX reports that it cannot load the profile, the Firebase Authentication account may already exist while Firestore blocked creation or reading of `cix_users/{uid}`. Check that Firestore is configured and that the deployed CIX rules allow the `cix_users/{uid}` operations; then sign in with the existing account instead of registering again. The active CIX rules intentionally deny access to non-CIX collections; configure separate secure rules for School Management rather than restoring the public catch-all.
 
 ## Data collections
 
