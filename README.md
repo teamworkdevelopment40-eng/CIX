@@ -23,7 +23,7 @@ If sign-in succeeds but CIX reports that it cannot load the profile, the Firebas
 
 ## Data collections
 
-All Firestore collections use the `cix_` prefix. The app reads published records from `cix_challenges`, `cix_teams`, `cix_mentors`, `cix_funding`, `cix_competitions`, `cix_labs`, and `cix_showcase`. `cix_users`, `cix_talent`, `cix_apps`, `cix_messages`, `cix_shared/project`, `cix_requests`, and `cix_audit` hold account and workflow data. Uploaded files use `cix_files/{uid}/` in Firebase Storage.
+All Firestore collections use the `cix_` prefix. The app reads published records from `cix_challenges`, `cix_teams`, `cix_mentors`, `cix_tutors`, `cix_funding`, `cix_competitions`, `cix_labs`, and `cix_showcase`. `cix_users`, `cix_talent`, `cix_apps`, `cix_messages`, `cix_shared/project`, `cix_requests`, and `cix_audit` hold account and workflow data. Uploaded files use `cix_files/{uid}/` in Firebase Storage.
 
 ## Account types
 
@@ -44,7 +44,7 @@ Organizations can post challenge campaigns immediately; these appear in the publ
 
 Student talent sharing is opt-in. The student and organization talent directories expose only opted-in profiles; student users can see other opted-in students to request introductions, while contact details remain private. Teammate introduction requests are routed to CIX and do not automatically disclose contact details. Mentor and funding requests can optionally reference an accepted application. Matching is deterministic and explains exact shared terms; it is a suggestion, not an AI score or a guarantee of fit or funding.
 
-Public self-registration is limited to Student, Tutor / Lecturer, Organization, and Mentor accounts. University administrator and National administrator access is assigned by CIX administrators; never grant administrative roles through public signup.
+Public self-registration is limited to Student, Tutor / Lecturer, Organization, and Mentor accounts. University administrator and National administrator access is assigned by CIX administrators; never grant administrative roles through public signup.  Tutor / Lecturer signup collects an area of specialization, with optional courses and institution. The tutor directory shows only those professional fields and the tutor's display name; it never exposes email addresses. Tutors can update their listing from Tutors, and students can browse published tutor profiles there. Deploy the `cix_tutors` rules in `firestore.rules` before enabling the directory.
 
 Challenge submissions include problem details, desired outcomes, resources, budget, skills, a deadline, and optional HTTPS evidence links or uploaded evidence files. Published challenges are public; do not submit confidential material because restricted challenge access is not implemented.
 
