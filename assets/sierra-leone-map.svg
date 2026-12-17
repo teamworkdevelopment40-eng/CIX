@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 700" role="img" aria-label="Stylized map of Sierra Leone">
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#dceaf7"/>
+      <stop offset="1" stop-color="#b9d3e8"/>
+    </linearGradient>
+    <linearGradient id="land" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#edf5ed"/>
+      <stop offset="1" stop-color="#d9e8dc"/>
+    </linearGradient>
+  </defs>
+  <rect width="700" height="700" fill="url(#sea)"/>
+  <path d="M122 40 L568 70 L618 170 L590 275 L622 400 L550 520 L420 620 L270 590 L150 520 L82 420 L105 300 L70 210 Z" fill="url(#land)" stroke="#94b1a1" stroke-width="8"/>
+  <g fill="none" stroke="#a8beb0" stroke-width="3" stroke-dasharray="8 8">
+    <path d="M190 86 L168 540"/>
+    <path d="M330 58 L300 610"/>
+    <path d="M470 74 L430 568"/>
+    <path d="M82 250 L602 235"/>
+    <path d="M115 380 L590 350"/>
+    <path d="M145 490 L545 460"/>
+  </g>
+  <g fill="#10213a" font-family="Arial, sans-serif" font-size="18" font-weight="700">
+    <text x="120" y="180">Western Area</text>
+    <text x="280" y="175">Northern</text>
+    <text x="220" y="390">Southern</text>
+    <text x="390" y="290">Eastern</text>
+  </g>
+  <circle cx="122" cy="225" r="9" fill="#2563eb" stroke="#fff" stroke-width="5"/>
+  <circle cx="250" cy="430" r="9" fill="#2563eb" stroke="#fff" stroke-width="5"/>
+  <circle cx="430" cy="330" r="9" fill="#2563eb" stroke="#fff" stroke-width="5"/>
+</svg>
