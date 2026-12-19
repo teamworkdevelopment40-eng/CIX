@@ -673,14 +673,35 @@ function initRadarMap(){
  el._leafletMap=map;
  L.Icon.Default.mergeOptions({iconUrl:'assets/leaflet/marker-icon.png',iconRetinaUrl:'assets/leaflet/marker-icon-2x.png',shadowUrl:'assets/leaflet/marker-shadow.png'});
  const fallback=L.imageOverlay('assets/sierra-leone-map.svg',[[6.8,-13.5],[10.2,-10.2]],{opacity:.92,interactive:false});
- const imagery=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',maxZoom:19});
- const street=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS user community',maxZoom:19});
+ const imagery=L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',maxZoom:19,updateWhenIdle:true,detectRetina:false,crossOrigin:true});
+ const street=L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS user community',maxZoom:19,updateWhenIdle:true,detectRetina:false,crossOrigin:true});
  const labels=L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri',maxZoom:19,pane:'overlayPane'});
  const mapStatus=text=>{const badge=el.querySelector('.radar-satellite-badge');if(badge)badge.textContent=text};
- const showOfflineMap=label=>event=>{const layer=event.target;if(!map.hasLayer(layer))return;if(map.hasLayer(labels))map.removeLayer(labels);if(map.hasLayer(layer))map.removeLayer(layer);if(!map.hasLayer(fallback))fallback.addTo(map);mapStatus('Offline map · '+label+' unavailable')};
+ let loadedImageryTiles=0,loadedStreetTiles=0;
+ const activateLayer=layer=>{
+  if(map.hasLayer(fallback))map.removeLayer(fallback);
+  if(layer===imagery&&map.hasLayer(labels))map.removeLayer(labels);
+ };
+ const showOfflineMap=(label,activeLayer,getLoaded)=>()=>{
+  if(!map.hasLayer(activeLayer)||getLoaded()>0)return;
+  if(map.hasLayer(labels))map.removeLayer(labels);
+  if(!map.hasLayer(fallback))fallback.addTo(map);
+  mapStatus('Offline map · '+label+' unavailable');
+ };
+ const retryTile=event=>{
+  const tile=event&&event.tile;
+  if(!tile||tile.dataset.cixRetried)return;
+  tile.dataset.cixRetried='1';
+  const url=tile.src;
+  if(url.includes('services.arcgisonline.com')){
+   setTimeout(()=>{if(tile.isConnected)tile.src=url.replace('services.arcgisonline.com','server.arcgisonline.com')},250);
+  }
+ };
  imagery.addTo(map);
- imagery.on('tileerror',showOfflineMap('satellite imagery'));
- street.on('tileerror',showOfflineMap('street map'));
+ imagery.on('tileload',()=>{loadedImageryTiles++;activateLayer(imagery);mapStatus('Satellite imagery · Esri')});
+ street.on('tileload',()=>{loadedStreetTiles++;activateLayer(street);mapStatus('Street map · Esri')});
+ imagery.on('tileerror',event=>{retryTile(event);setTimeout(showOfflineMap('satellite imagery',imagery,()=>loadedImageryTiles),8000)});
+ street.on('tileerror',event=>{retryTile(event);setTimeout(showOfflineMap('street map',street,()=>loadedStreetTiles),8000)});
  map.on('baselayerchange',event=>{if(map.hasLayer(fallback))map.removeLayer(fallback);mapStatus(event.name=='Street map'?'Street map · Esri':'Satellite imagery · Esri')});
  L.control.layers({'Satellite imagery':imagery,'Street map':street},{'Place labels':labels}).addTo(map);
  const bounds=[];
