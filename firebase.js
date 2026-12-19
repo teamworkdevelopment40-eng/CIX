@@ -3,6 +3,7 @@ import {GoogleAuthProvider,getAuth,onAuthStateChanged,signInWithEmailAndPassword
 import {getFirestore,enableIndexedDbPersistence,doc,getDoc,setDoc,updateDoc,addDoc,collection,query,where,onSnapshot,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {getStorage,ref,uploadBytes,getDownloadURL} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 const cfg={apiKey:"AIzaSyD_LkxYUvfPOxYZ39Bww5QonFwvCGfrblI",authDomain:"cixv1-c6794.firebaseapp.com",projectId:"cixv1-c6794",storageBucket:"cixv1-c6794.firebasestorage.app",messagingSenderId:"1053178334658",appId:"1:1053178334658:web:d44e260cfbe4fddafc5a5b",measurementId:"G-2YX4GEVRP0"};
+const bootstrapAdminUid='kXlYpQ9E72PX8E7PTrtRaDcxLmA2';
 const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app),st=getStorage(app);
 enableIndexedDbPersistence(db).catch(()=>{});
 const {S,render,go,toast}=window.CIX,googleProvider=new GoogleAuthProvider();
@@ -47,18 +48,19 @@ window.FB={
   const u=profileKey();if(u!==lastU)window.FB.saveProfile().catch(e=>toast('Profile not saved: '+(e.code||e.message)))}};
 onAuthStateChanged(auth,async u=>{un.forEach(f=>f());un=[];talentUn=null;S.mentorRequests=[];ready=false;window.FBWAIT=false;window.FB_ERROR=false;
  if(!u){uid=null;S.user=null;S.role='Student';S.onb=0;S.skills=[];S.saved=[];S.github='';S.profileLinks=[];S.portfolio=[];S.profileVisible=false;S.verificationStatus='unverified';S.verificationDetails={};S.verificationNote='';S.orgName='';S.orgSector='';S.orgRequests=[];S.myRequests=[];S.mentorRequests=[];S.ownedChallenges=[];S.talent=[];S.tutors=[];S.impactUpdates=[];S.challenges=[];S.review=[];S.tasks=[];S.mil=[];S.files=[];S.team=[];S.teams=[];S.mentors=[];S.fund=[];S.competitions=[];S.shows=[];S.labs=[];S.apps=[];S.applied=[];S.chat=[];S.disc=[];S.users=[];S.reqs=[];S.audit=[];render();return}
- const adminLoginAttempt=location.hash=='#adminLogin';S.authNotice='';
+ const adminLoginAttempt=location.hash=='#adminLogin',bootstrapAdmin=u.uid===bootstrapAdminUid;S.authNotice='';
  try{const ud=D('users',u.uid);let s=await getDoc(ud);
   if(!s.exists()){
-   if(adminLoginAttempt){S.authNotice='This account is not provisioned as a CIX administrator. Contact the CIX system owner.';await so(auth);render();return}
+   if(adminLoginAttempt&&!bootstrapAdmin){S.authNotice='This account is not provisioned as a CIX administrator. Contact the CIX system owner.';await so(auth);render();return}
    const p=pend||{},name=p.name||u.displayName||(u.email||'').split('@')[0]||'CIX member';
-   const profile={name,email:u.email||'',role:p.role||'Student',onb:false,skills:[],saved:[],github:'',portfolio:[],profileVisibility:false,verificationStatus:'unverified',verificationDetails:{},sus:false,at:Date.now()};
-   if(p.role=='Organization'){
+   const profile={name,email:u.email||'',role:bootstrapAdmin?'National admin':p.role||'Student',onb:bootstrapAdmin,skills:[],saved:[],github:'',portfolio:[],profileVisibility:false,verificationStatus:'unverified',verificationDetails:{},sus:false,at:Date.now()};
+   if(bootstrapAdmin)profile.admin=true;
+   if(!bootstrapAdmin&&p.role=='Organization'){
     profile.orgName=p.org&&p.org.name||'';profile.orgSector=p.org&&p.org.sector||'';
     profile.verificationDetails={registration:p.org&&p.org.registration||'',website:p.org&&p.org.website||''};
     if(p.details&&p.details.organization)profile.verificationDetails={...profile.verificationDetails,...p.details.organization};
    }
-   if(p.role=='Student'&&p.details&&p.details.student)profile.verificationDetails={institution:p.details.student.institution||''};
+   if(!bootstrapAdmin&&p.role=='Student'&&p.details&&p.details.student)profile.verificationDetails={institution:p.details.student.institution||''};
    await setDoc(ud,profile);
    if(p.role=='Lecturer'&&p.tutor){
     try{
@@ -68,8 +70,9 @@ onAuthStateChanged(auth,async u=>{un.forEach(f=>f());un=[];talentUn=null;S.mento
    }
    s=await getDoc(ud);pend=null;
   }
-  const d=s.data();if(d.sus){await so(auth);toast('This account is suspended. Contact an administrator.');return}
-  const admin=d.admin===true;if(adminLoginAttempt&&!admin){S.authNotice='This account does not have National administrator access. Use a provisioned CIX admin account.';await so(auth);render();return}
+  let d=s.data();if(d.sus){await so(auth);toast('This account is suspended. Contact an administrator.');return}
+  if(bootstrapAdmin&&d.admin!==true){await updateDoc(ud,{admin:true,role:'National admin',onb:true});s=await getDoc(ud);d=s.data()}
+  const admin=bootstrapAdmin||d.admin===true;if(adminLoginAttempt&&!admin){S.authNotice='This account does not have National administrator access. Use a provisioned CIX admin account.';await so(auth);render();return}
   uid=u.uid;S.user={n:d.name,uid,email:u.email};S.role=admin?'National admin':d.role;S.onb=d.onb;S.skills=d.skills||[];S.saved=d.saved||[];S.github=d.github||'';S.profileLinks=Array.isArray(d.profileLinks)?d.profileLinks:[];S.portfolio=Array.isArray(d.portfolio)?d.portfolio:[];S.profileVisible=d.profileVisibility===true;S.verificationStatus=d.verificationStatus||'unverified';S.verificationDetails=d.verificationDetails&&typeof d.verificationDetails=='object'?d.verificationDetails:{};S.verificationNote=d.verificationNote||'';S.orgName=d.orgName||'';S.orgSector=d.orgSector||'';lastU=profileKey();syncTalentWatch();
   un.push(onSnapshot(ud,snap=>{if(!snap.exists())return;const p=snap.data();if(p.sus){so(auth);toast('This account is suspended. Contact an administrator.');return}S.user={n:p.name,uid,email:auth.currentUser&&auth.currentUser.email};S.role=p.admin===true?'National admin':p.role;S.onb=p.onb;S.skills=p.skills||[];S.saved=p.saved||[];S.github=p.github||'';S.profileLinks=Array.isArray(p.profileLinks)?p.profileLinks:[];S.portfolio=Array.isArray(p.portfolio)?p.portfolio:[];S.profileVisible=p.profileVisibility===true;S.verificationStatus=p.verificationStatus||'unverified';S.verificationDetails=p.verificationDetails&&typeof p.verificationDetails=='object'?p.verificationDetails:{};S.verificationNote=p.verificationNote||'';S.orgName=p.orgName||'';S.orgSector=p.orgSector||'';lastU=profileKey();syncTalentWatch();rr()},watchError('Account profile')));
   const rows={},ap=s=>{s.docChanges().forEach(c=>c.type=='removed'?delete rows[c.doc.id]:rows[c.doc.id]={...c.doc.data(),id:c.doc.id});const v=Object.values(rows);S.challenges=v.filter(c=>c.status=='published');S.ownedChallenges=v.filter(c=>c.ow==uid);S.review=v.filter(c=>c.status=='review'||c.status=='changes').map(c=>({...c,st:c.status=='changes'?'Changes requested':undefined}));rr()},CH=C('challenges');

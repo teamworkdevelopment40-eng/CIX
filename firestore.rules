@@ -3,11 +3,22 @@ service cloud.firestore {
   match /databases/{db}/documents {
     function signedIn() { return request.auth != null; }
     function prof() { return get(/databases/$(db)/documents/cix_users/$(request.auth.uid)).data; }
+    function bootstrapAdmin() { return signedIn() && request.auth.uid == 'kXlYpQ9E72PX8E7PTrtRaDcxLmA2'; }
+    function profileNotSuspended() {
+      return !exists(/databases/$(db)/documents/cix_users/$(request.auth.uid))
+        || !('sus' in prof()) || prof().sus != true;
+    }
     function optedInProfile() {
       return existsAfter(/databases/$(db)/documents/cix_users/$(request.auth.uid))
         && getAfter(/databases/$(db)/documents/cix_users/$(request.auth.uid)).data.profileVisibility == true;
     }
-    function isAdmin() { return signedIn() && exists(/databases/$(db)/documents/cix_users/$(request.auth.uid)) && prof().admin == true; }
+    function isAdmin() {
+      return signedIn() && (
+        bootstrapAdmin() && profileNotSuspended()
+        || exists(/databases/$(db)/documents/cix_users/$(request.auth.uid))
+          && prof().admin == true && profileNotSuspended()
+      );
+    }
     function role() { return prof().role; }
     function isOrganization() {
       return signedIn() && exists(/databases/$(db)/documents/cix_users/$(request.auth.uid))
@@ -16,17 +27,27 @@ service cloud.firestore {
 
     match /cix_users/{u} {
       allow read: if signedIn() && (request.auth.uid == u || isAdmin());
-      allow create: if signedIn() && request.auth.uid == u && !('admin' in request.resource.data)
-        && request.resource.data.sus == false
-        && request.resource.data.verificationStatus == 'unverified'
-        && request.resource.data.role in ['Student','Lecturer','Organization','Mentor']
-        && (request.resource.data.role == 'Organization'
-          ? request.resource.data.orgName is string && request.resource.data.orgName.size() >= 2
-            && request.resource.data.orgName.size() <= 120
-            && request.resource.data.orgSector is string
-          && request.resource.data.orgSector.size() > 0
-          && request.resource.data.orgSector.size() <= 120
-          : !('orgName' in request.resource.data) && !('orgSector' in request.resource.data));
+      allow create: if (bootstrapAdmin() && request.auth.uid == u
+          && request.resource.data.keys().hasOnly(['name','email','role','onb','skills','saved','github','portfolio','profileVisibility','verificationStatus','verificationDetails','sus','at','admin'])
+          && request.resource.data.admin == true
+          && request.resource.data.role == 'National admin'
+          && request.resource.data.email is string
+          && request.resource.data.name is string && request.resource.data.name.size() >= 2
+          && request.resource.data.name.size() <= 120
+          && request.resource.data.onb == true
+          && request.resource.data.sus == false
+          && request.resource.data.verificationStatus == 'unverified')
+        || (signedIn() && request.auth.uid == u && !('admin' in request.resource.data)
+          && request.resource.data.sus == false
+          && request.resource.data.verificationStatus == 'unverified'
+          && request.resource.data.role in ['Student','Lecturer','Organization','Mentor']
+          && (request.resource.data.role == 'Organization'
+            ? request.resource.data.orgName is string && request.resource.data.orgName.size() >= 2
+              && request.resource.data.orgName.size() <= 120
+              && request.resource.data.orgSector is string
+            && request.resource.data.orgSector.size() > 0
+            && request.resource.data.orgSector.size() <= 120
+            : !('orgName' in request.resource.data) && !('orgSector' in request.resource.data)));
       allow update: if isAdmin() || (signedIn() && request.auth.uid == u
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['onb','skills','saved','name','github','profileLinks','portfolio','profileVisibility'])
         && (!('github' in request.resource.data) || request.resource.data.github is string && request.resource.data.github.size() <= 256)
