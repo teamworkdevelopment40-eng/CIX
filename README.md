@@ -14,6 +14,8 @@ Switching from `dd-decor-booking` does not copy Firebase Authentication users, F
 6. Admins sign in from the app's **Administrator sign in** link or directly at `https://cix-campus-innovation-exchange.vercel.app/index%20(1).html#adminLogin`. The page uses Firebase Email/Password authentication, accepts only the bootstrap UID or a provisioned `admin: true` profile, and signs out other accounts. It does not provide public admin signup.
 7. Organizations can publish campaigns as soon as they create an account. Their dashboard provides proposal review, team selection, and progress tracking for accepted projects. Keep CIX records in the `cix_` collections and test the app workflows after signing in.
 
+The global `cix_messages` and `cix_shared/project` prototype records are restricted to National admins because they do not yet have per-user or per-project membership controls. Non-admin users cannot read or write those shared records; implement scoped membership before reopening them.
+
 Run the app over HTTP; Firebase modules do not load reliably from `file://`. For example, from this folder run `python -m http.server 8765` and open `http://localhost:8765` or `http://localhost:8765/index%20(1).html`. The root `index.html` forwards to the existing app entry point. If you instead open `http://127.0.0.1:8765`, authorize `127.0.0.1` separately in Firebase Authentication. Email/password account creation and Google sign-in both require the current hostname to be authorized; Google sign-in also requires the Google provider to be enabled.
 
 ## Vercel deployment

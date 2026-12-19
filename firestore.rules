@@ -179,13 +179,26 @@ service cloud.firestore {
       allow update, delete: if false;
     }
     match /cix_messages/{id} {
-      allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.text.size() <= 2000;
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['room','text','uid','n','at'])
+        && request.resource.data.room in ['inbox','project']
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.n is string
+        && request.resource.data.n.size() <= 120
+        && request.resource.data.at is number;
+      allow update, delete: if false;
     }
-    // Prototype shortcut: any signed-in user can edit the shared project doc. Replace with per-project membership rules.
     match /cix_shared/{k} {
-      allow read: if signedIn();
-      allow write: if signedIn() && request.resource.data.json.size() < 900000;
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['json'])
+        && request.resource.data.json is string
+        && request.resource.data.json.size() < 900000;
+      allow delete: if false;
     }
     match /cix_requests/{id} {
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid
