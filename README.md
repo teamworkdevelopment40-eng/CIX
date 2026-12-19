@@ -1,14 +1,16 @@
 # CIX setup
 
-CIX uses the Firebase web app in project `dd-decor-booking` (shown in Firebase Console as `SCHOOL-MANAGEMENT`). The web configuration is in `firebase.js`; Firebase API keys identify a web app and are not server credentials. CIX stores its records in `cix_`-prefixed collections in this shared project.
+CIX uses its dedicated Firebase project `cixv1-c6794` (display name CIX). The web configuration is in `firebase.js`; Firebase API keys identify a web app and are not server credentials. CIX stores its records in `cix_`-prefixed collections in this project.
+
+Switching from `dd-decor-booking` does not copy Firebase Authentication users, Firestore records, or Storage files. Create or securely migrate the required users and data into `cixv1-c6794`, then deploy and verify its rules before using the app with real users.
 
 ## Firebase Console setup
 
-1. In Authentication, enable **Email/Password** and **Google** sign-in.
+1. In the `cixv1-c6794` project, enable **Email/Password** and **Google** sign-in in Authentication.
 2. Add each hostname used to open the app under Authentication → Settings → Authorized domains. For local development, add both `localhost` and `127.0.0.1` if you use both addresses; they are separate hosts. Add the production hostname too.
-3. Confirm Firestore and Storage are already configured in this shared project; do not create duplicate databases.
-4. `firestore.rules` contains the standalone CIX ruleset. Confirm the deployed Firebase rules match this file before enabling a workflow; changes in this repository are not deployed automatically. The CIX rules deny access to non-CIX collections, so the School Management app's Firestore operations remain blocked until it has its own secure rules. Do not restore the previous public catch-all rule.
-5. To provision a National admin, create an Email/Password account in Authentication → Users and note its UID. In Firestore, create or update `cix_users/{uid}` using that exact UID as the document ID. Set `admin: true`, `role: "National admin"`, `name`, `email`, `onb: true`, and `sus: false`. Only a trusted project owner should do this in the Firebase Console; never expose admin signup or let the client set `admin`.
+3. Confirm Firestore and Storage are configured in this dedicated CIX project.
+4. `firestore.rules` contains the CIX ruleset. Confirm the deployed Firestore and Storage rules in `cixv1-c6794` match `firestore.rules` and `storage.rules` before enabling a workflow; repository changes are not deployed automatically.
+5. To provision a National admin, create an Email/Password account in this project's Authentication → Users and note its UID. In this project's Firestore, create or update `cix_users/{uid}` using that exact UID as the document ID. Set `admin: true`, `role: "National admin"`, `name`, `email`, `onb: true`, and `sus: false`. Only a trusted project owner should do this in the Firebase Console; never expose admin signup or let the client set `admin`.
 6. Admins sign in from the app's **Administrator sign in** link or directly at `https://cix-campus-innovation-exchange.vercel.app/index%20(1).html#adminLogin`. The page uses Firebase Email/Password authentication, rejects accounts without the provisioned `admin: true` profile, and signs them out. It does not create administrator accounts.
 7. Organizations can publish campaigns as soon as they create an account. Their dashboard provides proposal review, team selection, and progress tracking for accepted projects. Keep CIX records in the `cix_` collections and test the app workflows after signing in.
 
@@ -16,11 +18,11 @@ Run the app over HTTP; Firebase modules do not load reliably from `file://`. For
 
 ## Vercel deployment
 
-Import this folder into Vercel as a static site (Framework Preset: **Other**, no build command, output directory `.`). The root `index.html` forwards to the app entry file. The stable production hostname (`cix-campus-innovation-exchange.vercel.app`) is authorized in Firebase Console. Add a custom domain there too if you use one. Add preview hostnames only if you need authentication to work on those preview URLs. Enter hostnames only, without `https://` or a path. Keep the Firebase `authDomain` in `firebase.js` set to `dd-decor-booking.firebaseapp.com`; do not replace it with the Vercel hostname. Vercel only serves the app files; it does not deploy Firestore rules. Deploy and verify `firestore.rules` separately using an authorized Firebase project account.
+Import this folder into Vercel as a static site (Framework Preset: **Other**, no build command, output directory `.`). The root `index.html` forwards to the app entry file. The stable production hostname (`cix-campus-innovation-exchange.vercel.app`) must be authorized in Authentication → Settings → Authorized domains in project `cixv1-c6794`. Add a custom domain there too if you use one. Add preview hostnames only if you need authentication to work on those preview URLs. Enter hostnames only, without `https://` or a path. Keep the Firebase `authDomain` in `firebase.js` set to `cixv1-c6794.firebaseapp.com`; do not replace it with the Vercel hostname. Vercel only serves the app files; it does not deploy Firebase rules. Deploy and verify `firestore.rules` and `storage.rules` separately against `cixv1-c6794` using an authorized Firebase project account.
 
 Once deployed, test email/password registration and Google sign-in on the production URL. If a signup appears to fail but the account might have been created, check Firebase Authentication before trying registration again.
 
-If sign-in succeeds but CIX reports that it cannot load the profile, the Firebase Authentication account may already exist while Firestore blocked creation or reading of `cix_users/{uid}`. Check that Firestore is configured and the deployed CIX rules allow the `cix_users/{uid}` operations; then sign in with the existing account instead of registering again.
+If sign-in succeeds but CIX reports that it cannot load the profile, the Firebase Authentication account may already exist while Firestore blocked creation or reading of `cix_users/{uid}`. Check Firestore in `cixv1-c6794` and confirm the deployed CIX rules allow the required `cix_users/{uid}` operations; then sign in with the existing account instead of registering again.
 
 ## Data collections
 
