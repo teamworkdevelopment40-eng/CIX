@@ -30,7 +30,9 @@ Use these statuses:
 5. A National administrator reviews the request, institution, and evidence.
 6. The administrator approves or rejects it.
 7. Approval changes the student profile to `verificationStatus: verified`.
-8. The student can apply to challenges and funding opportunities.
+8. The student can apply to challenges, funding, competitions, mentor sessions, labs, teams, and other CIX opportunities.
+
+Students who are not verified can still browse the platform, maintain their profile, and submit an account-verification request. All student application and request submissions are blocked in the interface and by Firestore security rules until a National administrator approves the account. The dedicated Admin command centre shows the verification queue; approval updates the student profile, request status, and audit log together.
 
 ## Evidence accepted during the pilot
 

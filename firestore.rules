@@ -18,6 +18,7 @@ service cloud.firestore {
       allow read: if signedIn() && (request.auth.uid == u || isAdmin());
       allow create: if signedIn() && request.auth.uid == u && !('admin' in request.resource.data)
         && request.resource.data.sus == false
+        && request.resource.data.verificationStatus == 'unverified'
         && request.resource.data.role in ['Student','Lecturer','Organization','Mentor']
         && (request.resource.data.role == 'Organization'
           ? request.resource.data.orgName is string && request.resource.data.orgName.size() >= 2
@@ -167,6 +168,9 @@ service cloud.firestore {
     }
     match /cix_requests/{id} {
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.type in ['account_verification','funding_listing','solution_interest','talent_intro','team_intro','mentor','funding','impact_verification','portfolio_verification','team','competition','lab']
+        && (role() != 'Student' || prof().verificationStatus == 'verified'
+          || request.resource.data.type == 'account_verification')
         && (request.resource.data.type != 'account_verification'
           || ((role() == 'Student'
             && request.resource.data.d.keys().hasOnly(['institution','studentNumber','course','year','documentUrl','note'])
